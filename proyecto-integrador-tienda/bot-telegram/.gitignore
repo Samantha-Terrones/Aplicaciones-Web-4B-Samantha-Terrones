@@ -1,3 +1,4 @@
 token.txt
 target/
 credenciales.txt
+**/application.properties

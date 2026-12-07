@@ -38,13 +38,19 @@ public class LogicaBot {
             if (minusculas.equals("hola") || minusculas.equals("menu") || minusculas.equals("/start")) {
                 return menu();
             }
+            if (minusculas.equals("categorias")) {
+                return listarCategorias();
+            }
+            if (minusculas.startsWith("agregarcat ")) {
+                return agregarCategoria(texto);
+            }
             if (minusculas.equals("listar")) {
                 return listar();
             }
-            if (minusculas.startsWith("buscar")) {
+            if (minusculas.startsWith("buscar ")) {
                 return buscar(texto);
             }
-            if (minusculas.startsWith("agregar")) {
+            if (minusculas.startsWith("agregar ")) {
                 return agregar(texto);
             }
             return "No entendi. Escribe menu para ver lo que puedo hacer.";
@@ -55,10 +61,12 @@ public class LogicaBot {
 
     // Escribe aqui TUS comandos, como los va a escribir el usuario.
     private String menu() {
-        return "Hola, soy tu bot. Esto puedo hacer:\n"
-                + "- listar: ver todos los elementos de mi API\n"
-                + "- buscar 1: ver un elemento por su id\n"
-                + "- agregar ...: crear un elemento nuevo";
+        return "Hola, soy tu bot de la Tienda. Comandos:\n"
+                + "- categorias : ver todas las categorias\n"
+                + "- agregarcat Nombre : crear una categoria nueva\n"
+                + "- listar : ver todos los productos con descuento\n"
+                + "- buscar 1 : ver el detalle de un producto por ID\n"
+                + "- agregar Nombre, 1500, 1 : crear producto (nombre, precio, idCategoria)";
     }
 
     // --------------------------------------------------------
@@ -66,31 +74,75 @@ public class LogicaBot {
     //  Patron: pedir el JSON con ClienteApi, recorrer el
     //  arreglo y armar el texto linea por linea.
     // --------------------------------------------------------
-    private String listar() throws Exception {
-        // Esta es la ruta de ejemplo que trae la API esqueleto.
-        // -> AJUSTA: cuando construyas la tuya, pon aqui la ruta de TU recurso
-        //    (ej. /api/libros, /api/mascotas).
-        String json = api.get("/api/recurso");
+    private String listarCategorias() throws Exception {
+        String json = api.get("/api/categorias");
         if (json == null) {
-            // La API respondio 404: esa ruta no existe en TU API.
-            return "La API no encontro esa ruta. Revisa que la ruta de listar sea la de tu API.";
+            return "No se encontro la ruta de categorias.";
+        }
+        JSONArray categorias = new JSONArray(json);
+        if (categorias.isEmpty()) {
+            return "No hay categorias registradas aun. Usa: agregarcat Electronica";
+        }
+
+        StringBuilder sb = new StringBuilder("Categorias:\n");
+        for (int i = 0; i < categorias.length(); i++) {
+            JSONObject c = categorias.getJSONObject(i);
+            sb.append(c.getLong("id")).append(". ")
+                    .append(c.getString("nombre")).append("\n");
+        }
+        return sb.toString();
+    }
+
+    private String agregarCategoria(String texto) throws Exception {
+        String nombre = texto.substring("agregarcat".length()).trim();
+        if (nombre.isEmpty()) {
+            return "Escribe el nombre. Ejemplo: agregarcat Electronica";
+        }
+
+        JSONObject body = new JSONObject();
+        body.put("nombre", nombre);
+
+        int status = api.post("/api/categorias", body.toString());
+        if (status == 201) {
+            return "Categoria creada correctamente: " + nombre;
+        }
+        if (status == 401) {
+            return "Error 401: revisa usuario y contrasena en credenciales.txt.";
+        }
+        return "Error " + status + ": no se pudo crear la categoria.";
+    }
+
+    private String listar() throws Exception {
+        String json = api.get("/api/productos");
+        if (json == null) {
+            return "La API no encontro la ruta /api/productos.";
         }
         JSONArray elementos = new JSONArray(json);
+        if (elementos.isEmpty()) {
+            return "Aun no hay productos registrados. Crea una categoria y luego usa agregar.";
+        }
 
-        StringBuilder sb = new StringBuilder("Elementos:\n");
+        StringBuilder sb = new StringBuilder("Productos:\n");
         for (int i = 0; i < elementos.length(); i++) {
             JSONObject e = elementos.getJSONObject(i);
-            // -> AJUSTA: los campos de TU objeto
-            sb.append(e.getInt("id")).append(". ")
-              .append(e.getString("nombre"));
-            // El ejemplo trae precio y precioFinal (ese ultimo lo
-            // calculo el servicio auxiliar y la API lo incluyo).
-            if (e.has("precio")) {
-                sb.append(" $").append(e.getInt("precio"));
+            sb.append(e.getLong("id")).append(". ")
+                    .append(e.getString("nombre"));
+
+            if (e.has("categoria") && !e.isNull("categoria")) {
+                sb.append(" [").append(e.getString("categoria")).append("]");
             }
-            if (e.has("precioFinal") && e.has("precio")
-                    && e.getInt("precioFinal") != e.getInt("precio")) {
-                sb.append(" -> $").append(e.getInt("precioFinal"));
+            if (e.has("precio")) {
+                double precio = e.getDouble("precio");
+                sb.append(" $").append(precio);
+
+                if (e.has("precioFinal")) {
+                    double precioFinal = e.getDouble("precioFinal");
+                    if (precioFinal != precio) {
+                        int desc = e.optInt("porcentajeDescuento", 0);
+                        sb.append(" -> $").append(precioFinal)
+                                .append(" (-").append(desc).append("%)");
+                    }
+                }
             }
             sb.append("\n");
         }
@@ -109,8 +161,30 @@ public class LogicaBot {
     //       arma el texto con los datos, como en listar.
     // --------------------------------------------------------
     private String buscar(String texto) throws Exception {
-        // TODO: completa este metodo con los pasos de arriba.
-        return "Comando buscar: todavia no implementado.";
+        String[] partes = texto.split("\\s+");
+        if (partes.length < 2) {
+            return "Indica el ID. Ejemplo: buscar 1";
+        }
+
+        String id = partes[1].trim();
+        String json = api.get("/api/productos/" + id);
+        if (json == null) {
+            return "No se encontro ningun producto con ID " + id + ".";
+        }
+
+        JSONObject e = new JSONObject(json);
+        double precio = e.getDouble("precio");
+        double precioFinal = e.optDouble("precioFinal", precio);
+        int desc = e.optInt("porcentajeDescuento", 0);
+        String cat = e.optString("categoria", "Sin categoria");
+
+        return "Detalle del producto:\n"
+                + "ID: " + e.getLong("id") + "\n"
+                + "Nombre: " + e.getString("nombre") + "\n"
+                + "Categoria: " + cat + "\n"
+                + "Precio base: $" + precio + "\n"
+                + "Descuento aplicado: " + desc + "%\n"
+                + "Precio final: $" + precioFinal;
     }
 
     // --------------------------------------------------------
@@ -130,7 +204,35 @@ public class LogicaBot {
     //       400 -> datos malos o incompletos.
     // --------------------------------------------------------
     private String agregar(String texto) throws Exception {
-        // TODO: completa este metodo con los pasos de arriba.
-        return "Comando agregar: todavia no implementado.";
+        String datos = texto.substring("agregar".length()).trim();
+        String[] partes = datos.split(",");
+        if (partes.length != 3) {
+            return "Formato incorrecto. Usa: agregar Nombre, Precio, IdCategoria\nEjemplo: agregar Laptop Gamer, 15000, 1";
+        }
+
+        try {
+            String nombre = partes[0].trim();
+            double precio = Double.parseDouble(partes[1].trim());
+            long categoriaId = Long.parseLong(partes[2].trim());
+
+            JSONObject body = new JSONObject();
+            body.put("nombre", nombre);
+            body.put("precio", precio);
+            body.put("categoriaId", categoriaId);
+
+            int status = api.post("/api/productos", body.toString());
+            if (status == 201) {
+                return "Producto registrado correctamente: " + nombre;
+            }
+            if (status == 401) {
+                return "Error 401: credenciales incorrectas en credenciales.txt.";
+            }
+            if (status == 400) {
+                return "Error 400: datos invalidos o el ID de categoria no existe.";
+            }
+            return "Error inesperado de la API (codigo " + status + ").";
+        } catch (NumberFormatException ex) {
+            return "El precio y el ID de categoria deben ser numeros. Ejemplo: agregar Laptop, 12000, 1";
+        }
     }
 }

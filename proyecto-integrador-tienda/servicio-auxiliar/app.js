@@ -26,7 +26,7 @@ app.use(express.json());
 
 // Ruta de salud.
 app.get("/", (req, res) => {
-  res.json({ servicio: "auxiliar", estado: "ok" });
+  res.json({ servicio: "auxiliar-descuentos", estado: "ok" });
 });
 
 // --------------------------------------------------------
@@ -41,9 +41,10 @@ app.get("/", (req, res) => {
 //    4. Responde el resultado en JSON.
 // --------------------------------------------------------
 const DESCUENTOS = {
-  "Electronica": 10,
-  "Hogar": 5,
-  "Deportes": 15
+  "tecnologia": 15,
+  "ropa": 30,
+  "juguetes": 25,
+  "alimentos": 10
 };
 
 app.get("/api/descuento", (req, res) => {
@@ -54,13 +55,24 @@ app.get("/api/descuento", (req, res) => {
     return res.status(400).json({ message: "El precio es requerido y debe ser numerico" });
   }
 
-  // -> TU REGLA VA AQUI (este es solo el ejemplo)
-  const porcentaje = DESCUENTOS[categoria] || 0;
+  // -> TU REGLA VA AQUI 
+
+  if(!categoriaRaw || categoriaRaw.trim() === ""){
+    return res.status(400).json({message: "La categoria es requerida"});
+  }
+
+  const categoriaNormalizada = categoriaRaw
+  .trim()
+  .toLowerCase()
+  .normalize("NFD")
+  .replace(/[\u0300-\u036f]/g, "");
+
+  const porcentaje = DESCUENTOS[categoriaNormalizada] || 0;
   const precioFinal = Math.round(precio * (1 - porcentaje / 100) * 100) / 100;
 
   res.json({
     precio: precio,
-    categoria: categoria,
+    categoria: categoriaRaw.trim(),
     porcentaje: porcentaje,
     precioFinal: precioFinal
   });
