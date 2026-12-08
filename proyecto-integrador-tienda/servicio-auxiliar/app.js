@@ -1,3 +1,11 @@
+const DESCUENTOS = {
+  "tecnologia": 15,
+  "electronica": 15,
+  "ropa": 30,
+  "juguetes": 25,
+  "alimentos": 10
+};
+
 app.get("/api/descuento", (req, res) => {
   const precio = parseFloat(req.query.precio);
   const categoria = req.query.categoria || "";
@@ -16,7 +24,11 @@ app.get("/api/descuento", (req, res) => {
       .normalize("NFD")
       .replace(/[\u0300-\u036f]/g, "");
 
-  const porcentaje = DESCUENTOS[categoriaNormalizada] || 0;
+  // Si la categoria esta en la lista usa su porcentaje; si es nueva, aplica 10% por defecto
+  const porcentaje = DESCUENTOS[categoriaNormalizada] !== undefined
+      ? DESCUENTOS[categoriaNormalizada]
+      : 10;
+
   const precioFinal = Math.round(precio * (1 - porcentaje / 100) * 100) / 100;
 
   res.json({
