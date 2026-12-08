@@ -1,52 +1,3 @@
-// ============================================================
-//  SERVICIO AUXILIAR: ARRANQUE (Express)
-//
-//  Este servicio tiene UNA sola responsabilidad: una regla o
-//  un calculo de tu dominio. NO tiene base de datos y NO habla
-//  con el bot: solo le contesta a tu API principal.
-//
-//  Ejemplos de responsabilidad segun tu dominio:
-//    - Tienda:     descuentos por categoria
-//    - Biblioteca: multa por dias de atraso
-//    - Cafeteria:  costo de envio por zona
-//    - Gimnasio:   calorias estimadas por rutina
-//
-//  El endpoint de ejemplo ya funciona. Tu trabajo es cambiar
-//  la regla de adentro por la de TU dominio.
-// ============================================================
-
-const express = require("express");
-const app = express();
-
-// Railway asigna el puerto en PORT. En local usamos el 3001
-// para no chocar con la API principal.
-const PORT = process.env.PORT || 3001;
-
-app.use(express.json());
-
-// Ruta de salud.
-app.get("/", (req, res) => {
-  res.json({ servicio: "auxiliar-descuentos", estado: "ok" });
-});
-
-// --------------------------------------------------------
-//  EJEMPLO: GET /api/descuento?precio=500&categoria=Electronica
-//  -> { precio: 500, categoria: "Electronica",
-//       porcentaje: 10, precioFinal: 450 }
-//
-//  Patron de un endpoint del auxiliar:
-//    1. Lee los datos de req.query (o de req.body en un POST).
-//    2. Si falta un dato o no es valido -> 400.
-//    3. Aplica TU regla.
-//    4. Responde el resultado en JSON.
-// --------------------------------------------------------
-const DESCUENTOS = {
-  "tecnologia": 15,
-  "ropa": 30,
-  "juguetes": 25,
-  "alimentos": 10
-};
-
 app.get("/api/descuento", (req, res) => {
   const precio = parseFloat(req.query.precio);
   const categoria = req.query.categoria || "";
@@ -55,29 +6,23 @@ app.get("/api/descuento", (req, res) => {
     return res.status(400).json({ message: "El precio es requerido y debe ser numerico" });
   }
 
-  // -> TU REGLA VA AQUI 
-
-  if(!categoriaRaw || categoriaRaw.trim() === ""){
-    return res.status(400).json({message: "La categoria es requerida"});
+  if (!categoria || categoria.trim() === "") {
+    return res.status(400).json({ message: "La categoria es requerida" });
   }
 
-  const categoriaNormalizada = categoriaRaw
-  .trim()
-  .toLowerCase()
-  .normalize("NFD")
-  .replace(/[\u0300-\u036f]/g, "");
+  const categoriaNormalizada = categoria
+      .trim()
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "");
 
   const porcentaje = DESCUENTOS[categoriaNormalizada] || 0;
   const precioFinal = Math.round(precio * (1 - porcentaje / 100) * 100) / 100;
 
   res.json({
     precio: precio,
-    categoria: categoriaRaw.trim(),
+    categoria: categoria.trim(),
     porcentaje: porcentaje,
     precioFinal: precioFinal
   });
-});
-
-app.listen(PORT, () => {
-  console.log("Servicio auxiliar corriendo en el puerto " + PORT);
 });
