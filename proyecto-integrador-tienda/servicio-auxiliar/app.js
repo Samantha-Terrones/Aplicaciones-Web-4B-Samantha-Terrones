@@ -24,7 +24,6 @@ app.get("/api/descuento", (req, res) => {
       .normalize("NFD")
       .replace(/[\u0300-\u036f]/g, "");
 
-  // Si la categoria esta en la lista usa su porcentaje; si es nueva, aplica 10% por defecto
   const porcentaje = DESCUENTOS[categoriaNormalizada] !== undefined
       ? DESCUENTOS[categoriaNormalizada]
       : 10;
