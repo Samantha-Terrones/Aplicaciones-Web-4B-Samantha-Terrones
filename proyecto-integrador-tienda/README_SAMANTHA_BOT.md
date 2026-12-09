@@ -3,7 +3,9 @@
 **Alumna:** Samantha Terrones Moreno  
 **Grupo:** 4B — Aplicaciones Web  
 **Repositorio:** `Aplicaciones-Web-4B-Samantha-Terrones`
-
+**Basic Auth:** 
+1.**user:** admin
+2.**pass:**1234
 ---
 
 ## 1. Descripción General y Arquitectura
