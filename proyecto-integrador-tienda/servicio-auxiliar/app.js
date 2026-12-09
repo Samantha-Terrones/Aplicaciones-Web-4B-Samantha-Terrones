@@ -1,3 +1,14 @@
+const express = require("express");
+const app = express();
+
+const PORT = process.env.PORT || 3001;
+
+app.use(express.json());
+
+app.get("/", (req, res) => {
+  res.json({ servicio: "auxiliar-descuentos", estado: "ok" });
+});
+
 const DESCUENTOS = {
   "tecnologia": 15,
   "electronica": 15,
@@ -36,4 +47,8 @@ app.get("/api/descuento", (req, res) => {
     porcentaje: porcentaje,
     precioFinal: precioFinal
   });
+});
+
+app.listen(PORT, () => {
+  console.log("Servicio auxiliar corriendo en el puerto " + PORT);
 });
